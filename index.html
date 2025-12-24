@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Epcot Family Sync</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="p-4 max-w-md mx-auto bg-slate-100 min-h-screen pb-20">
+
+    <header class="text-center mb-6">
+        <h1 class="text-3xl font-black text-indigo-900">EPCOT TOUR</h1>
+        <p class="text-xs font-bold text-slate-500 tracking-widest uppercase">Family Sync Edition</p>
+    </header>
+
+    <div id="leaderboard" class="bg-white rounded-2xl p-4 shadow-lg mb-6 border-b-4 border-indigo-200">
+        <h2 class="font-bold text-slate-400 text-xs uppercase mb-3">Live Rankings</h2>
+        <div id="rank-list" class="space-y-2"></div>
+    </div>
+
+    <div id="countries" class="grid grid-cols-1 gap-2"></div>
+
+    <div class="fixed bottom-0 left-0 right-0 p-4 bg-white border-t flex gap-2">
+        <input id="userName" type="text" placeholder="Your Name" class="flex-1 border rounded-lg px-3 py-2">
+        <button onclick="shareProgress()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg font-bold shadow-md">
+            Text Family 📲
+        </button>
+    </div>
+
+    <script>
+        const world = ["Mexico 🇲🇽", "Norway 🇳🇴", "China 🇨🇳", "Germany 🇩🇪", "Italy 🇮🇹", "USA 🇺🇸", "Japan 🇯🇵", "Morocco 🇲🇦", "France 🇫🇷", "UK 🇬🇧", "Canada 🇨🇦"];
+        
+        // Load initial state from URL or LocalStorage
+        let scores = {}; 
+        const params = new URLSearchParams(window.location.search);
+        if (params.has('data')) {
+            scores = JSON.parse(atob(params.get('data')));
+            localStorage.setItem('epcot_sync', JSON.stringify(scores));
+        } else {
+            scores = JSON.parse(localStorage.getItem('epcot_sync')) || {};
+        }
+
+        function render() {
+            // 1. Render Leaderboard
+            const list = document.getElementById('rank-list');
+            const sorted = Object.entries(scores).sort((a,b) => b[1].length - a[1].length);
+            list.innerHTML = sorted.map(([name, drinks], i) => `
+                <div class="flex justify-between items-center bg-slate-50 p-2 rounded-lg">
+                    <span class="font-bold">${i+1}. ${name}</span>
+                    <span class="font-mono bg-indigo-100 px-2 rounded">${drinks.length}/11</span>
+                </div>
+            `).join('') || '<p class="text-gray-400 text-sm italic">No drinks logged yet!</p>';
+
+            // 2. Render Countries
+            const myName = document.getElementById('userName').value;
+            const myDrinks = myName ? (scores[myName] || []) : [];
+            
+            document.getElementById('countries').innerHTML = world.map(c => {
+                const checked = myDrinks.includes(c);
+                return `
+                    <div onclick="toggle('${c}')" class="p-4 rounded-xl border-2 transition-all ${checked ? 'border-green-500 bg-green-50' : 'border-white bg-white shadow-sm'}">
+                        <div class="flex justify-between items-center">
+                            <span class="font-bold">${c}</span>
+                            <div class="w-6 h-6 rounded-full border-2 ${checked ? 'bg-green-500 border-green-500' : 'border-gray-200'}"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            localStorage.setItem('epcot_sync', JSON.stringify(scores));
+        }
+
+        function toggle(country) {
+            const name = document.getElementById('userName').value;
+            if (!name) return alert("Enter your name first!");
+            
+            if (!scores[name]) scores[name] = [];
+            if (scores[name].includes(country)) {
+                scores[name] = scores[name].filter(c => c !== country);
+            } else {
+                scores[name].push(country);
+            }
+            render();
+        }
+
+        function shareProgress() {
+            const data = btoa(JSON.stringify(scores));
+            const url = window.location.origin + window.location.pathname + '?data=' + data;
+            
+            if (navigator.share) {
+                navigator.share({ title: 'Epcot Update', url: url });
+            } else {
+                prompt("Copy this link to text the family:", url);
+            }
+        }
+
+        // Set name from local memory if exists
+        document.getElementById('userName').value = localStorage.getItem('epcot_user') || '';
+        document.getElementById('userName').oninput = (e) => {
+            localStorage.setItem('epcot_user', e.target.value);
+            render();
+        };
+
+        render();
+    </script>
+</body>
+</html>
